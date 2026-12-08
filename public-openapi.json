@@ -5,6 +5,12 @@
     "description": "\nThe SyteCheck public API runs comprehensive, scored audits of any website \u2014\nSEO, accessibility, performance, security headers, and more.\n\n## Authentication\n\nAll `/api/v1` routes accept either a session JWT or a personal **API key** via the\n`Authorization: Bearer <token>` header. Generate API keys from your account settings\nor the `POST /api/v1/keys` endpoint. A getting-started guide, client examples, and an\nMCP server live at <https://github.com/BertPC/sytecheck-mcp>.\n\n## Plans and quotas\n\nEvery account has a monthly scan quota, a set of analysis categories, and a concurrency\nlimit set by its plan. **The API itself is available on every plan, including Free** \u2014\nan API key confers no allowance of its own, reaching the same quota and the same\ncategories as the plan it belongs to. Exceeding the\nmonthly quota returns `429 Too Many Requests` with a `Retry-After` header giving the\ntime until the calendar month rolls over. Requesting a category your plan does not\ninclude returns `403 Forbidden`. A separate daily burst cap also applies as abuse and\ninfrastructure protection. Current per-plan limits come from `GET /api/v1/billing/plans`\nand `GET /users/me/usage` \u2014 do not hard-code them.\n\n## Webhooks\n\nPass a `webhook_url` when submitting a scan to receive the completed result payload\nby HTTP POST as soon as analysis finishes; delivery is retried on failure. Webhooks\nrequire the **Agency** plan \u2014 on any other plan the field is refused with `403` and\nthe scan should be submitted without it, then polled or streamed for completion.\n",
     "version": "1.0.0"
   },
+  "servers": [
+    {
+      "url": "https://api.sytecheck.app",
+      "description": "Production"
+    }
+  ],
   "paths": {
     "/health": {
       "get": {
@@ -1811,6 +1817,34 @@
             },
             "type": "array",
             "title": "Subscriptions"
+          },
+          "milestones": {
+            "items": {
+              "$ref": "#/components/schemas/ExportMilestone"
+            },
+            "type": "array",
+            "title": "Milestones"
+          },
+          "offer_codes": {
+            "items": {
+              "$ref": "#/components/schemas/ExportOfferCode"
+            },
+            "type": "array",
+            "title": "Offer Codes"
+          },
+          "lifecycle_emails": {
+            "items": {
+              "$ref": "#/components/schemas/ExportLifecycleEmail"
+            },
+            "type": "array",
+            "title": "Lifecycle Emails"
+          },
+          "product_update_emails": {
+            "items": {
+              "$ref": "#/components/schemas/ExportProductUpdateEmail"
+            },
+            "type": "array",
+            "title": "Product Update Emails"
           }
         },
         "type": "object",
@@ -1820,7 +1854,11 @@
           "account",
           "scans",
           "api_keys",
-          "subscriptions"
+          "subscriptions",
+          "milestones",
+          "offer_codes",
+          "lifecycle_emails",
+          "product_update_emails"
         ],
         "title": "AccountExportResponse",
         "description": "Everything SyteCheck holds about the caller, as one machine-readable document."
@@ -2253,7 +2291,7 @@
         },
         "type": "object",
         "title": "CheckoutRequest",
-        "description": "What the customer wants to buy.\n\nEither a subscription (`plan` + `period`) or the one-off audit\n(`product=\"one_off_scan\"`). Prices are never sent by the client \u2014 the server\nresolves the Paddle price id from the plan table, so a tampered request buys\nnothing unexpected."
+        "description": "What the customer wants to buy.\n\nEither a subscription (`plan` + `period`) or a one-off scan\n(`product=\"one_off_scan\"`). Prices are set by the server, never by the request."
       },
       "CheckoutResponse": {
         "properties": {
@@ -2267,7 +2305,7 @@
           "transaction_id"
         ],
         "title": "CheckoutResponse",
-        "description": "A Paddle transaction to hand to `Paddle.Checkout.open({ transactionId })`.\n\nThe browser gets only this opaque id. The account the payment credits is set\nserver-side in the transaction's `custom_data`, so it cannot be nominated by\nthe client."
+        "description": "A Paddle transaction to hand to `Paddle.Checkout.open({ transactionId })`."
       },
       "EmailVerificationConfirmBody": {
         "properties": {
@@ -2302,7 +2340,7 @@
           "top_actions"
         ],
         "title": "ExecutiveSummary",
-        "description": "Claude-generated plain-English overview and prioritised actions for a scan."
+        "description": "A plain-English overview of a scan and its prioritised actions."
       },
       "ExportAccount": {
         "properties": {
@@ -2419,6 +2457,30 @@
             ],
             "title": "Signup Attribution"
           },
+          "last_active_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Active At"
+          },
+          "previous_active_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Active At"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -2445,6 +2507,8 @@
           "signup_source",
           "signup_source_detail",
           "signup_attribution",
+          "last_active_at",
+          "previous_active_at",
           "created_at",
           "updated_at"
         ],
@@ -2523,6 +2587,130 @@
         ],
         "title": "ExportApiKey",
         "description": "API key metadata. The secret itself is never stored, so it cannot be exported."
+      },
+      "ExportLifecycleEmail": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "about_site": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "About Site"
+          },
+          "sent_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Sent At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "about_site",
+          "sent_at"
+        ],
+        "title": "ExportLifecycleEmail",
+        "description": "A follow-up email we sent after sign-up or a scan."
+      },
+      "ExportMilestone": {
+        "properties": {
+          "milestone": {
+            "type": "string",
+            "title": "Milestone"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "milestone",
+          "occurred_at"
+        ],
+        "title": "ExportMilestone",
+        "description": "When the account first reached a step such as its first scan or first purchase."
+      },
+      "ExportOfferCode": {
+        "properties": {
+          "credits": {
+            "type": "integer",
+            "title": "Credits"
+          },
+          "claimed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claimed At"
+          },
+          "credited_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credited At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "credits",
+          "claimed_at",
+          "credited_at"
+        ],
+        "title": "ExportOfferCode",
+        "description": "A promotional offer code this account redeemed. The code itself is never kept."
+      },
+      "ExportProductUpdateEmail": {
+        "properties": {
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject",
+          "status",
+          "sent_at"
+        ],
+        "title": "ExportProductUpdateEmail",
+        "description": "A product-update email addressed to this account."
       },
       "ExportScan": {
         "properties": {
@@ -2864,6 +3052,18 @@
                 "type": "null"
               }
             ]
+          },
+          "offer_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Code"
           }
         },
         "type": "object",
@@ -3154,6 +3354,31 @@
             ],
             "title": "Retention Grace Until",
             "description": "When the extended retention granted after a plan downgrade ends. Until then scans are kept as though the account were still on its previous plan; after it, `retention_days` applies and older scans may be permanently deleted. Null when no grace period is running."
+          },
+          "one_off_offer_price_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "One Off Offer Price Usd",
+            "description": "A one-time reduced price for the one-off scan, applied automatically at checkout until `one_off_offer_expires_at`. Null when there is no offer."
+          },
+          "one_off_offer_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "One Off Offer Expires At",
+            "description": "When the one-time one-off scan price ends."
           }
         },
         "type": "object",
@@ -3173,7 +3398,7 @@
           "concurrent_scans"
         ],
         "title": "PlanUsageResponse",
-        "description": "The caller's plan entitlements and their usage against them (Phase 11 B3).\n\nExists because the limits were previously invisible: a user only discovered\nthe monthly cap by being 429'd. The SPA reads this to show remaining scans,\nlabel the categories a plan withholds, and decide whether to offer an\nupgrade prompt."
+        "description": "The caller's plan limits, and how much of each has been used."
       },
       "PortalResponse": {
         "properties": {
@@ -3296,6 +3521,13 @@
             "type": "array",
             "title": "Categories"
           },
+          "locked_finding_detail": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Locked Finding Detail"
+          },
           "pdf_export": {
             "type": "boolean",
             "title": "Pdf Export"
@@ -3345,6 +3577,7 @@
           "name",
           "monthly_scans",
           "categories",
+          "locked_finding_detail",
           "pdf_export",
           "public_api",
           "webhooks",
@@ -3352,7 +3585,7 @@
           "concurrent_scans"
         ],
         "title": "PublicPlan",
-        "description": "One plan as the public pricing page renders it.\n\nDeliberately a separate shape from :class:`PlanOption` rather than a loosened\none. That model serves the authenticated plan picker, where every entry is\nbuyable and every price is therefore non-null; this one has to carry **Free**,\nwhich is the price anchor the pricing page is built around.\n\nIt also carries the Paddle price ids, which `PlanOption` has no reason to.\nThey are not secrets \u2014 a price id is a catalog pointer, and the client token\nthat dereferences it already ships via ``GET /api/v1/config`` \u2014 but they are\n*configuration* (they differ between the sandbox and production catalogs),\nwhich is why they come from the server rather than a `VITE_` build variable.\nThe browser needs them to ask Paddle for a localized, tax-inclusive price."
+        "description": "One plan as the public pricing page shows it, Free included.\n\nCarries the Paddle price ids a browser needs to fetch a localized,\ntax-inclusive price."
       },
       "PublicPlansResponse": {
         "properties": {
@@ -3485,6 +3718,18 @@
                 "type": "null"
               }
             ]
+          },
+          "offer_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Code"
           },
           "turnstile_token": {
             "anyOf": [
@@ -3693,6 +3938,18 @@
             "format": "date-time",
             "title": "Created At"
           },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
           "completed_at": {
             "anyOf": [
               {
@@ -3727,6 +3984,17 @@
             "type": "array",
             "title": "Score Breakdown",
             "default": []
+          },
+          "scans_ahead": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scans Ahead"
           }
         },
         "type": "object",
@@ -3978,6 +4246,18 @@
             "format": "date-time",
             "title": "Created At"
           },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
           "completed_at": {
             "anyOf": [
               {
@@ -4206,7 +4486,7 @@
         },
         "type": "object",
         "title": "SignupAttribution",
-        "description": "What the browser saw on the visit that led to sign-up.\n\nCaptured by the SPA on landing (``frontend/src/utils/attribution.ts``) and sent\nwith the registration request. Every field is optional: a direct visit has no\nreferrer and most links carry no UTM tags."
+        "description": "Where the visit that led to sign-up came from.\n\nEvery field is optional: a direct visit has no referrer, and most links carry\nno UTM tags."
       },
       "SubscriptionChangeRequest": {
         "properties": {
@@ -4364,6 +4644,21 @@
             "type": "string",
             "title": "Token Type",
             "default": "bearer"
+          },
+          "offer_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "claimed",
+                  "invalid"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Status"
           }
         },
         "type": "object",
@@ -4466,7 +4761,7 @@
             "type": "boolean",
             "title": "Email Notifications",
             "description": "Send an email when a scan completes.",
-            "default": false
+            "default": true
           },
           "dark_mode": {
             "type": "boolean",
@@ -4479,6 +4774,43 @@
             "title": "Onboarding Dismissed",
             "description": "Whether the user has dismissed the first-login onboarding walkthrough.",
             "default": false
+          },
+          "dismissed_announcement_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dismissed Announcement Id",
+            "description": "The in-app announcement the user last dismissed; a newer one shows again."
+          },
+          "welcome_back_dismissed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Welcome Back Dismissed At",
+            "description": "The `welcome_back_since` value whose welcome-back card the user dismissed; a later return shows the card again."
+          },
+          "product_emails": {
+            "type": "boolean",
+            "title": "Product Emails",
+            "description": "Occasional follow-up emails after your first scans, including a one-time offer.",
+            "default": true
+          },
+          "product_updates": {
+            "type": "boolean",
+            "title": "Product Updates",
+            "description": "Occasional emails about what's new, changed, or fixed in SyteCheck.",
+            "default": true
           }
         },
         "type": "object",
@@ -4511,6 +4843,18 @@
             "type": "boolean",
             "title": "Has Password"
           },
+          "welcome_back_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Welcome Back Since"
+          },
           "preferences": {
             "$ref": "#/components/schemas/UserPreferences"
           },
@@ -4533,6 +4877,7 @@
           "role",
           "email_verified",
           "has_password",
+          "welcome_back_since",
           "preferences",
           "created_at",
           "updated_at"
@@ -4676,7 +5021,7 @@
           "signature_max_age_seconds"
         ],
         "title": "WebhookSecretResponse",
-        "description": "An account's outbound webhook signing secret.\n\nReturned in full on every read, unlike an API key, and the difference is\ndeliberate. A key is a *bearer* credential \u2014 anyone holding it can act as the\naccount, so it is stored hashed and shown once. This secret grants no access\nto anything: it only lets the holder verify that a delivery came from us. The\ncost of showing it again is therefore low, and the cost of *not* showing it is\nhigh \u2014 a customer who loses it would otherwise have to rotate, breaking a\nworking integration to recover a value we can simply re-derive."
+        "description": "The account's webhook signing secret.\n\nUnlike an API key, it can be read as often as needed: it grants no access, and\nonly lets a receiver verify that a delivery came from SyteCheck."
       }
     },
     "securitySchemes": {
