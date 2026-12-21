@@ -63,6 +63,12 @@ export interface CategoryReport {
   metrics?: { id: string; label: string; value: string; rating: string | null }[];
 }
 
+export interface Screenshot {
+  breakpoint: string;
+  /** Pre-signed and short-lived. A credential in itself: never print it. */
+  signed_url?: string | null;
+}
+
 export interface ScanReport {
   id: number;
   url: string;
@@ -72,6 +78,7 @@ export interface ScanReport {
   created_at: string;
   completed_at: string | null;
   categories: CategoryReport[];
+  screenshots?: Screenshot[];
   executive_summary?: { summary: string; top_actions: string[] } | null;
 }
 
@@ -82,6 +89,7 @@ export interface Usage {
   scans_limit: number;
   scans_remaining: number;
   period_end: string;
+  concurrent_scans: number;
   categories: string[];
   webhooks?: boolean;
   scan_credits?: number;
@@ -94,17 +102,20 @@ export interface CategoryInfo {
   included: boolean;
 }
 
+interface RequestOptions {
+  method?: string;
+  body?: unknown;
+  query?: Record<string, string | number | undefined>;
+}
+
 export class SyteCheckClient {
   constructor(private readonly config: Config) {}
 
-  private async request<T>(
-    path: string,
-    init: {
-      method?: string;
-      body?: unknown;
-      query?: Record<string, string | number | undefined>;
-    } = {},
-  ): Promise<T> {
+  private async request<T>(path: string, init: RequestOptions = {}): Promise<T> {
+    return (await (await this.send(path, init)).json()) as T;
+  }
+
+  private async send(path: string, init: RequestOptions = {}): Promise<Response> {
     const url = new URL(this.config.apiUrl + path);
     for (const [key, value] of Object.entries(init.query ?? {})) {
       if (value !== undefined) url.searchParams.set(key, String(value));
@@ -142,7 +153,7 @@ export class SyteCheckClient {
       );
     }
 
-    return (await response.json()) as T;
+    return response;
   }
 
   listCategories(): Promise<{ categories: CategoryInfo[]; plan: string }> {
@@ -159,6 +170,7 @@ export class SyteCheckClient {
     url: string;
     categories?: string[];
     label?: string;
+    use_scan_credit?: boolean;
   }): Promise<Scan> {
     return this.request("/api/v1/scans", { method: "POST", body });
   }
@@ -169,6 +181,30 @@ export class SyteCheckClient {
 
   getReport(id: number, lang?: string): Promise<ScanReport> {
     return this.request(`/api/v1/scans/${id}/report`, { query: { lang } });
+  }
+
+  /** The report as the exact bytes the API sent, for saving unmodified. */
+  async getReportBytes(id: number): Promise<Buffer> {
+    const response = await this.send(`/api/v1/scans/${id}/report`);
+    return Buffer.from(await response.arrayBuffer());
+  }
+
+  /**
+   * Download a screenshot from its signed URL.
+   *
+   * Bypasses `send` on purpose: the URL points at a storage host, which must not
+   * be handed the API key. Errors are reworded because fetch's own can quote the
+   * URL, and anyone holding a signed URL can open it.
+   */
+  async downloadScreenshot(signedUrl: string): Promise<Buffer> {
+    let response: Response;
+    try {
+      response = await fetch(signedUrl);
+      if (response.ok) return Buffer.from(await response.arrayBuffer());
+    } catch {
+      throw new Error("could not download it from the storage host");
+    }
+    throw new Error(`the storage host answered HTTP ${response.status}`);
   }
 
   listScans(params: {

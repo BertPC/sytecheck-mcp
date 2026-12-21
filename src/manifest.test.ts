@@ -101,3 +101,68 @@ describe("mcpb/manifest.json", () => {
     expect(advertised).toEqual(registered);
   });
 });
+
+/**
+ * The Claude plugin is the fourth copy. Its `npx` pin is the one that matters
+ * most: the directory refuses an unpinned launcher, and a pin left at the last
+ * release keeps every installer on the old server. The skill is checked against
+ * the registered tools because a renamed tool would leave it calling one that no
+ * longer exists, and nothing else would notice.
+ */
+describe("plugin", () => {
+  const pkg = readJson("package.json");
+  const plugin = readJson("plugin/.claude-plugin/plugin.json");
+  const servers = plugin.mcpServers as Record<string, { args: string[] }>;
+  const source = readFileSync(new URL("tools.ts", import.meta.url), "utf8");
+  const registered = [...source.matchAll(/registerTool\(\s*"([^"]+)"/g)].map((m) => m[1]);
+  const skill = readFileSync(
+    new URL("plugin/skills/website-scan/SKILL.md", repoRoot),
+    "utf8",
+  );
+
+  it("tracks the version being released", () => {
+    expect(plugin.version).toBe(pkg.version);
+  });
+
+  it("pins npx to the version being released", () => {
+    expect(servers.sytecheck.args).toContain(
+      `${pkg.name as string}@${pkg.version as string}`,
+    );
+  });
+
+  it("names only tools the server registers in its skill", () => {
+    // Tool names in the skill are always written as `code`, so any snake_case
+    // identifier in backticks is either a registered tool or a mistake.
+    const named = [...skill.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)].map((m) => m[1]);
+    expect(named.length).toBeGreaterThan(0);
+    for (const name of named) expect(registered).toContain(name);
+  });
+});
+
+/**
+ * With no default, an unset `${user_config.output_dir}` can reach the server
+ * unexpanded, as a bundle's does. The server would take that text as a folder name
+ * and turn file writing on for someone who never opted in.
+ */
+describe("report folder setting", () => {
+  const bundle = readJson("mcpb/manifest.json") as {
+    server: { mcp_config: { env: Record<string, string> } };
+    user_config: Record<string, unknown>;
+  };
+  const plugin = readJson("plugin/.claude-plugin/plugin.json") as {
+    mcpServers: { sytecheck: { env: Record<string, string> } };
+    userConfig: Record<string, unknown>;
+  };
+
+  it.each([
+    ["bundle", bundle.server.mcp_config.env, bundle.user_config],
+    ["plugin", plugin.mcpServers.sytecheck.env, plugin.userConfig],
+  ])("is optional and blank by default in the %s", (_name, env, settings) => {
+    expect(env.SYTECHECK_OUTPUT_DIR).toBe("${user_config.output_dir}");
+    expect(settings.output_dir).toMatchObject({
+      type: "directory",
+      required: false,
+      default: "",
+    });
+  });
+});

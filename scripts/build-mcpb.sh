@@ -24,8 +24,12 @@ fi
 rm -rf "$stage"
 mkdir -p "$stage/server"
 
-cp "$root/mcpb/manifest.json" "$stage/manifest.json"
-cp "$root/README.md" "$root/LICENSE" "$stage/"
+cp "$root/mcpb/manifest.json" "$root/mcpb/icon.png" "$stage/"
+cp "$root/LICENSE" "$stage/"
+# The README's relative links name files the bundle doesn't carry, so point them
+# at GitHub. Absolute URLs and #anchors are left alone.
+repo="https://github.com/BertPC/sytecheck-mcp/blob/main"
+sed -E "s~\]\(([^):#]+)(#[^)]*)?\)~](${repo}/\1\2)~g" "$root/README.md" > "$stage/README.md"
 cp -R "$root/dist/." "$stage/server/"
 
 # package.json travels with the bundle because dist/ is ESM and Node needs the
@@ -35,6 +39,13 @@ cp -R "$root/dist/." "$stage/server/"
 cp "$root/package.json" "$root/package-lock.json" "$stage/"
 npm ci --omit=dev --ignore-scripts --prefix "$stage"
 rm "$stage/package-lock.json"
+# The bundle holds the code in server/, not dist/. `files` and `scripts` only
+# describe the repo, so they go too.
+(
+  cd "$stage"
+  npm pkg set main=server/index.js "bin.sytecheck-mcp=server/index.js"
+  npm pkg delete files scripts
+)
 
 npx mcpb validate "$stage/manifest.json"
 npx mcpb pack "$stage" "$root/build/sytecheck-mcp.mcpb"

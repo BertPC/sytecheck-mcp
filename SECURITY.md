@@ -22,6 +22,25 @@ handed to a model and often ends up in a transcript or a bug report, so
 `src/client.ts` reports only the origin of a failed request, never the request
 itself. There is a test asserting that.
 
+## What this server can write to disk
+
+Nothing, unless you opt in by setting `SYTECHECK_OUTPUT_DIR`, which is the "Report
+folder" setting in the Claude Code plugin and the desktop extension. With it set, the
+`save_scan_report` tool can create folders, report files (`.json`), and screenshots
+(`.png`) inside that directory, and **can overwrite files of those types already
+there**. Use a folder kept for reports, not your home directory or a source tree.
+
+- Paths come from a model, so they are treated as untrusted. A path that resolves
+  outside the directory is refused, whether through `..`, an absolute path, or a
+  symlink. This guards against a misled model, not against another program on your
+  computer changing the folder while a file is being written.
+- Screenshots are downloaded from short-lived signed URLs on a storage host. The API
+  key is never sent there, and the URLs are kept out of tool output and errors.
+- The saved JSON is the API's response unmodified, so it does contain those signed
+  URLs. Until they expire, anyone with the file can open the screenshots.
+
+The tests in `src/tools.test.ts` cover each of these refusals and the key handling.
+
 ## What a leaked key can do
 
 A SyteCheck API key is scoped, and scoped narrowly:
@@ -34,7 +53,7 @@ A SyteCheck API key is scoped, and scoped narrowly:
 - Revocation is immediate and permanent, from Account → API keys.
 
 So a leaked key can read your scan history and, if it carries `scans:write`,
-spend your monthly scan quota. It cannot take over the account, change your
+spend your monthly scan quota and any scan credits you have already bought. It cannot take over the account, change your
 email or password, spend money, or lock you out.
 
 If you believe a key has leaked, revoke it. There is no way to un-revoke, which

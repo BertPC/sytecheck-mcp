@@ -6,6 +6,8 @@
  * no config file of our own, no command-line flags.
  */
 
+import { resolve } from "node:path";
+
 /** Default base URL for the SyteCheck API. */
 export const DEFAULT_API_URL = "https://api.sytecheck.app";
 
@@ -16,6 +18,8 @@ export interface Config {
   waitTimeoutMs: number;
   /** Gap between poll requests while waiting. */
   pollIntervalMs: number;
+  /** The only directory files may be written to. Unset means no file is written. */
+  outputDir?: string;
 }
 
 /** Thrown for a configuration problem the user has to fix themselves. */
@@ -64,10 +68,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   // screen rather than JSON — a confusing failure worth not defaulting into.
   const apiUrl = (env.SYTECHECK_API_URL?.trim() || DEFAULT_API_URL).replace(/\/+$/, "");
 
+  const outputDir = env.SYTECHECK_OUTPUT_DIR?.trim();
+
   return {
     apiKey,
     apiUrl,
     waitTimeoutMs: positiveIntFromEnv(env, "SYTECHECK_WAIT_TIMEOUT_MS", 60_000),
     pollIntervalMs: positiveIntFromEnv(env, "SYTECHECK_POLL_INTERVAL_MS", 3_000),
+    outputDir: outputDir ? resolve(outputDir) : undefined,
   };
 }

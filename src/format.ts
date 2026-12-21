@@ -24,6 +24,36 @@ export function formatScanSummary(scan: Scan): string {
   return lines.join("\n");
 }
 
+/** When a scan finished, or when it was submitted if it hasn't. */
+export function formatScanDate(scan: Scan): string {
+  return scan.completed_at
+    ? `Completed: ${scan.completed_at.slice(0, 10)}`
+    : `Created: ${scan.created_at.slice(0, 10)}`;
+}
+
+/** One line per scan, for reporting on a batch. */
+export function formatScanStatus(scan: Scan): string {
+  let outcome = "";
+  if (scan.status === "failed") {
+    outcome = ` — error: ${oneLine(scan.error_message ?? "none given")}`;
+  } else if (scan.status === "complete") {
+    outcome = ` — score: ${scan.overall_score ?? "n/a"}`;
+  }
+  return `#${scan.id}: ${scan.status}${outcome}`;
+}
+
+export function oneLine(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+/** Scores only: the findings are in the saved file. */
+export function formatScores(report: ScanReport): string {
+  return [
+    `Overall score: ${report.overall_score ?? "n/a"}`,
+    ...report.categories.map((c) => `${c.category}=${c.score ?? c.status}`),
+  ].join("\n");
+}
+
 export function formatReport(report: ScanReport): string {
   const parts: string[] = [
     `# SyteCheck report — ${report.url}`,
@@ -85,7 +115,10 @@ function formatCategory(category: CategoryReport): string {
       }
     }
     if (findings.length > MAX_FINDINGS_PER_CATEGORY) {
-      lines.push(`- …and ${findings.length - MAX_FINDINGS_PER_CATEGORY} more.`);
+      lines.push(
+        `- …and ${findings.length - MAX_FINDINGS_PER_CATEGORY} more. ` +
+          "Use save_scan_report to save the full report to a file.",
+      );
     }
   }
   return lines.join("\n");
@@ -97,6 +130,7 @@ export function formatUsage(usage: Usage): string {
     `Scans used this month: ${usage.scans_used} of ${usage.scans_limit}`,
     `Remaining: ${usage.scans_remaining}`,
     `Quota resets: ${usage.period_end}`,
+    `Concurrent scans allowed: ${usage.concurrent_scans}`,
     `Categories available: ${usage.categories.join(", ")}`,
     usage.scan_credits ? `One-off scan credits: ${usage.scan_credits}` : null,
   ]

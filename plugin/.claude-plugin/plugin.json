@@ -1,0 +1,44 @@
+{
+  "name": "sytecheck",
+  "displayName": "SyteCheck",
+  "version": "0.2.0",
+  "description": "Scan a web page with SyteCheck, read the report, and turn the findings into a prioritized fix plan.",
+  "author": {
+    "name": "Ascent Web Solutions",
+    "url": "https://sytecheck.app"
+  },
+  "homepage": "https://sytecheck.app/developers",
+  "repository": "https://github.com/BertPC/sytecheck-mcp",
+  "license": "MIT",
+  "keywords": ["website-scan", "seo", "accessibility", "performance", "security-headers"],
+  "documentationUrl": "https://github.com/BertPC/sytecheck-mcp/tree/main/plugin#readme",
+  "supportUrl": "https://sytecheck.app/contact",
+  "privacyPolicyUrl": "https://sytecheck.app/privacy",
+  "termsOfServiceUrl": "https://sytecheck.app/terms",
+  "mcpServers": {
+    "sytecheck": {
+      "command": "npx",
+      "args": ["-y", "@ascentws/sytecheck-mcp@0.2.0"],
+      "env": {
+        "SYTECHECK_API_KEY": "${user_config.api_key}",
+        "SYTECHECK_OUTPUT_DIR": "${user_config.output_dir}"
+      }
+    }
+  },
+  "userConfig": {
+    "api_key": {
+      "type": "string",
+      "title": "SyteCheck API key",
+      "description": "Created at Account -> API keys on sytecheck.app. Begins with sck_. Choose a scans:read key if you want reports read but no quota spent.",
+      "sensitive": true,
+      "required": true
+    },
+    "output_dir": {
+      "type": "directory",
+      "title": "Report folder",
+      "description": "Where save_scan_report may save reports and screenshots. Existing files with the same name are overwritten, so choose a folder kept for reports. Leave blank to keep file saving off.",
+      "default": "",
+      "required": false
+    }
+  }
+}

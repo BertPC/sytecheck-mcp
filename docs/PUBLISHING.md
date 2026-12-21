@@ -9,13 +9,14 @@ call is made.
 
 There is no schedule. Merging to `main` publishes nothing — users only see what
 is in a release — so cut one when something merged changes what a user
-_receives_. That depends on which of the three artifacts the change ends up in:
+_receives_. That depends on which of the four artifacts the change ends up in:
 
 | Artifact       | Carries                                                         |
 | -------------- | --------------------------------------------------------------- |
 | npm tarball    | `dist/`, `README.md`, `LICENSE`, `TRADEMARK.md`, `package.json` |
 | MCP Registry   | `server.json` only (descriptions, env vars, version pointer)    |
 | `.mcpb` bundle | `dist/`, the resolved `node_modules`, `mcpb/manifest.json`      |
+| Claude plugin  | `plugin/`: the skill, and a pinned `npx` launch of the server   |
 
 **Release** when a merged change touches:
 
@@ -24,6 +25,8 @@ _receives_. That depends on which of the three artifacts the change ends up in:
   so a range change only reaches them through a new version.
 - `server.json` or `mcpb/manifest.json` descriptions — a published version is
   immutable on both npm and the registry, so wording fixes need a new version too.
+- `plugin/`, including the skill. Claude Code users get a new plugin only when its
+  `version` changes, and that version tracks `package.json`.
 - `package-lock.json`, for a security fix in a runtime dependency. npm ignores a
   package's lockfile when it is installed as a dependency, so npm users already
   pick up fixed transitive versions on their next install — but the `.mcpb`
@@ -44,7 +47,7 @@ To see what is waiting, diff against the last release's tag (step 5 creates it):
 
 ```bash
 git log --oneline "v$(node -p 'require("./package.json").version')"..HEAD -- \
-  src package.json server.json mcpb README.md
+  src package.json server.json mcpb plugin README.md
 ```
 
 ## The one thing that is easy to get wrong
@@ -68,14 +71,19 @@ package identifier and the version — but the check only helps if it runs befor
 ## Checklist
 
 ```bash
-# 1. Bump all three files together. They must state the same version.
+# 1. Bump every copy together. They must state the same version.
 #    package.json:        "version"
 #    server.json:         TWO places:  "version" and packages[0].version
 #    mcpb/manifest.json:  "version"
 #    src/index.ts         "VERSION"
-$EDITOR package.json server.json mcpb/manifest.json
+#    plugin/.claude-plugin/plugin.json:  TWO places:  "version" and the
+#                         @ascentws/sytecheck-mcp@<version> pin in mcpServers
+#    Don't push the bump yet: the Claude directory picks up each commit on the
+#    tracked branch, and the pin must name a version already on npm (step 3).
+$EDITOR package.json server.json mcpb/manifest.json src/index.ts plugin/.claude-plugin/plugin.json
 
-# 2. Verify. The manifest tests fail if the three files disagree.
+# 2. Verify. The manifest tests fail if the copies disagree.
+claude plugin validate ./plugin && claude plugin validate .
 npm ci
 npm run lint && npm run format:check && npm test && npm run build
 
@@ -94,7 +102,9 @@ mcp-publisher login dns --domain sytecheck.com --private-key "${PRIVATE_KEY}"
 # get a 400 response
 mcp-publisher publish
 
-# 5. Build the bundle and attach it to a GitHub release.
+# 5. Push the bump, now that npm has the version the plugin pins. Then build
+#    the bundle and attach it to a GitHub release.
+git push
 npm run build:mcpb
 gh release create "v$(node -p 'require("./package.json").version')" \
   build/sytecheck-mcp.mcpb --generate-notes

@@ -13,7 +13,7 @@ export function registerPrompts(server: McpServer): void {
   server.registerPrompt(
     "scan-and-remediate",
     {
-      title: "Scan a site and plan the fixes",
+      title: "Scan a site with SyteCheck and plan the fixes",
       description:
         "Run a SyteCheck scan on a URL and turn the findings into a prioritized, " +
         "actionable remediation plan.",

@@ -1,0 +1,15 @@
+{
+  "name": "sytecheck",
+  "description": "The SyteCheck plugin for Claude Code, from the SyteCheck MCP server repository.",
+  "owner": {
+    "name": "Ascent Web Solutions",
+    "url": "https://sytecheck.app"
+  },
+  "plugins": [
+    {
+      "name": "sytecheck",
+      "source": "./plugin",
+      "description": "Scan a web page with SyteCheck, read the report, and turn the findings into a prioritized fix plan."
+    }
+  ]
+}

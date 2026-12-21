@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ConfigError, DEFAULT_API_URL, loadConfig } from "./config.js";
 
@@ -27,6 +28,16 @@ describe("loadConfig", () => {
   it("rejects a value that is not a sck_ key", () => {
     // Caught here because the alternative is a puzzling 401 on the first call.
     expect(() => loadConfig({ SYTECHECK_API_KEY: "some-jwt-token" })).toThrow(/sck_/);
+  });
+
+  it("leaves file writing off unless an output directory is set", () => {
+    const env = { SYTECHECK_API_KEY: KEY };
+    expect(loadConfig(env).outputDir).toBeUndefined();
+    // Blank counts as unset, not as the current directory.
+    expect(loadConfig({ ...env, SYTECHECK_OUTPUT_DIR: " " }).outputDir).toBeUndefined();
+    expect(loadConfig({ ...env, SYTECHECK_OUTPUT_DIR: "/reports" }).outputDir).toBe(
+      resolve("/reports"),
+    );
   });
 
   it("rejects a non-positive timeout rather than hanging or spinning", () => {

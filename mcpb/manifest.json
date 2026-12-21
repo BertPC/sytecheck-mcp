@@ -3,9 +3,9 @@
   "manifest_version": "0.4",
   "name": "sytecheck-mcp",
   "display_name": "SyteCheck",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "description": "Scan a website for SEO, accessibility, performance and security issues, and read the report.",
-  "long_description": "SyteCheck scans a page across ten dimensions — HTML validity, SEO, broken links, accessibility (WCAG 2.2 AA via axe-core), performance (a real Lighthouse run), security headers, responsive layout, AI visibility, content freshness, and an AI critique of the visual design — and returns a scored, plain-language report.\n\nA free SyteCheck account works: three scans a month across three categories, no card. Note that running a scan spends quota, so `run_scan` is marked as not read-only and your client will ask before each one. If you want a key that can only read existing scans, mint a `scans:read` key instead.",
+  "long_description": "SyteCheck scans a page across ten dimensions — HTML validity, SEO, broken links, accessibility (WCAG 2.2 AA via axe-core), performance (a real Lighthouse run), security headers, responsive layout, AI visibility, content freshness, and an AI critique of the visual design — and returns a scored, plain-language report.\n\nTo use it, ask in a chat: \"Scan https://example.com with SyteCheck and create a prioritized plan for the fixes.\"\n\nA free SyteCheck account works: three scans a month across three categories, no card. Note that running a scan spends quota, so `run_scan` is marked as not read-only and your client will ask before each one. If you want a key that can only read existing scans, mint a `scans:read` key instead.",
   "author": {
     "name": "Ascent Web Solutions",
     "url": "https://sytecheck.app"
@@ -13,6 +13,7 @@
   "homepage": "https://sytecheck.app/developers",
   "documentation": "https://github.com/BertPC/sytecheck-mcp#readme",
   "support": "https://github.com/BertPC/sytecheck-mcp/issues",
+  "icon": "icon.png",
   "repository": {
     "type": "git",
     "url": "https://github.com/BertPC/sytecheck-mcp"
@@ -34,7 +35,8 @@
       "args": ["${__dirname}/server/index.js"],
       "env": {
         "SYTECHECK_API_KEY": "${user_config.api_key}",
-        "SYTECHECK_API_URL": "${user_config.api_url}"
+        "SYTECHECK_API_URL": "${user_config.api_url}",
+        "SYTECHECK_OUTPUT_DIR": "${user_config.output_dir}"
       }
     }
   },
@@ -52,20 +54,35 @@
       "description": "Only change this to point at a non-production SyteCheck instance.",
       "default": "https://api.sytecheck.app",
       "required": false
+    },
+    "output_dir": {
+      "type": "directory",
+      "title": "Report folder",
+      "description": "Where save_scan_report may save reports and screenshots. Existing files with the same name are overwritten, so choose a folder kept for reports. Leave blank to keep file saving off.",
+      "default": "",
+      "required": false
     }
   },
   "tools": [
     {
       "name": "run_scan",
-      "description": "Submit a URL and wait for the report. Spends quota."
+      "description": "Submit a URL and wait for the report, or just start the scan. Spends quota, or a scan credit if you approve it."
+    },
+    {
+      "name": "get_scan_status",
+      "description": "Status and score of up to 20 scans at once, optionally waiting for them to finish."
     },
     {
       "name": "get_scan_report",
       "description": "Full findings for a scan id — the way to collect a scan run_scan left running."
     },
     {
+      "name": "save_scan_report",
+      "description": "Save the complete report JSON, and optionally the screenshots, to a file. Off unless a report folder is set."
+    },
+    {
       "name": "list_scans",
-      "description": "Scan history, newest first, with filters."
+      "description": "Scan history with dates, newest first, with filters."
     },
     {
       "name": "get_scan_trends",
@@ -77,7 +94,7 @@
     },
     {
       "name": "get_account_usage",
-      "description": "Scans remaining this month, and when the quota resets."
+      "description": "Scans remaining this month, how many may run at once, and when the quota resets."
     }
   ],
   "prompts_generated": true,

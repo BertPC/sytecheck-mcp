@@ -3,7 +3,7 @@
   "name": "com.sytecheck/sytecheck-mcp",
   "title": "SyteCheck",
   "description": "Scan a website for SEO, accessibility, performance and security issues, and read the report.",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "websiteUrl": "https://sytecheck.app/developers",
   "repository": {
     "url": "https://github.com/BertPC/sytecheck-mcp",
@@ -21,7 +21,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@ascentws/sytecheck-mcp",
-      "version": "0.1.4",
+      "version": "0.2.0",
       "transport": {
         "type": "stdio"
       },
@@ -40,6 +40,13 @@
           "isSecret": false,
           "format": "string",
           "default": "https://api.sytecheck.app"
+        },
+        {
+          "name": "SYTECHECK_OUTPUT_DIR",
+          "description": "Directory save_scan_report may write to. Use an absolute path. No files are written while this is unset.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "filepath"
         }
       ]
     }
