@@ -43,8 +43,9 @@ jobs:
             const lines = require("fs").readFileSync("/tmp/mcp-out.jsonl", "utf8")
               .trim().split("\n").map((l) => JSON.parse(l));
             const tools = lines.find((m) => m.id === 2).result.tools.map((t) => t.name).sort();
-            const expected = ["get_account_usage","get_scan_report","get_scan_trends",
-                              "list_categories","list_scans","run_scan"];
+            const expected = ["get_account_usage","get_scan_report","get_scan_status",
+                              "get_scan_trends","list_categories","list_scans",
+                              "run_scan","save_scan_report"];
             if (JSON.stringify(tools) !== JSON.stringify(expected)) {
               console.error("tool list changed:", tools);
               process.exit(1);
